@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz App</title>
+  <style>
+    :root {
+      --bg: #0f172a;           /* slate-900 */
+      --surface: #111827;      /* gray-900 */
+      --card: #1f2937;         /* gray-800 */
+      --muted: #9ca3af;        /* gray-400 */
+      --text: #f8fafc;         /* slate-50 */
+      --accent: #22c55e;       /* green-500 */
+      --accent-2: #3b82f6;     /* blue-500 */
+      --warn: #f59e0b;         /* amber-500 */
+      --danger: #ef4444;       /* red-500 */
+      --ok: #10b981;           /* emerald-500 */
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 800px at 80% -10%, #1e293b 0%, var(--bg) 55%);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(920px, 100%);
+      background: linear-gradient(180deg, #0b1220 0%, var(--surface) 100%);
+      border: 1px solid #1f2937;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 22px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid #1f2937;
+      background: rgba(255,255,255,.02);
+      backdrop-filter: blur(6px);
+    }
+    .brand { font-weight: 700; letter-spacing: 0.5px; }
+    .meta { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 14px; }
+    .badge { padding: 6px 10px; border-radius: 999px; background: #0b1220; border: 1px solid #1f2937; color: var(--muted); }
+
+    .progress-wrap { width: 280px; height: 10px; background: #0b1220; border: 1px solid #1f2937; border-radius: 999px; overflow: hidden; }
+    .progress { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%); transition: width .35s ease; }
+
+    .timer { font-variant-numeric: tabular-nums; padding: 6px 10px; border-radius: 8px; background: #0b1220; border: 1px solid #1f2937; }
+
+    .screen { display: none; padding: 28px; }
+    .screen.active { display: block; }
+
+    .card {
+      background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
+      border: 1px solid #1f2937;
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+
+    .title { font-size: 28px; margin: 0 0 10px; }
+    .subtitle { margin: 4px 0 18px; color: var(--muted); }
+
+    .grid { display: grid; gap: 16px; }
+
+    .options { display: grid; gap: 12px; margin-top: 18px; }
+    .option {
+      text-align: left;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: #0b1220;
+      border: 1px solid #1f2937;
+      cursor: pointer;
+      transition: transform .05s ease, border-color .2s ease, background .2s ease;
+      position: relative;
+    }
+    .option:hover { border-color: #334155; }
+    .option[disabled] { opacity: .6; cursor: not-allowed; }
+
+    .option.correct { border-color: rgba(34,197,94,.55); background: rgba(34,197,94,.08); }
+    .option.wrong   { border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.06); }
+
+    .footer {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px;
+    }
+
+    button {
+      appearance: none; border: 0; cursor: pointer; color: var(--text);
+      padding: 12px 16px; border-radius: 12px; font-weight: 600; letter-spacing: .2px;
+      background: linear-gradient(180deg, #1f2937, #111827);
+      border: 1px solid #1f2937; box-shadow: 0 8px 20px rgba(0,0,0,.25);
+      transition: transform .06s ease, opacity .2s ease, background .2s ease;
+    }
+    button:hover { background: linear-gradient(180deg, #263043, #131a27); }
+    button:active { transform: translateY(1px); }
+
+    .btn-primary { background: linear-gradient(180deg, #2563eb, #1d4ed8); border-color: #1d4ed8; }
+    .btn-success { background: linear-gradient(180deg, #10b981, #059669); border-color: #059669; }
+    .btn-ghost { background: transparent; border-color: #1f2937; }
+
+    .keyval { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; font-size: 14px; color: var(--muted); }
+    .keyval div strong { color: var(--text); }
+
+    .history { margin-top: 14px; color: var(--muted); font-size: 14px; }
+    .pill { display:inline-block; padding: 4px 8px; border-radius: 999px; border:1px solid #1f2937; margin-right:6px; margin-bottom:6px; }
+
+    @media (max-width: 640px) {
+      .header { flex-direction: column; align-items: flex-start; gap: 10px; }
+      .progress-wrap { width: 100%; }
+      .keyval { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="header">
+      <div class="brand">⚡ Quiz App</div>
+      <div class="meta">
+        <div class="progress-wrap"><div class="progress" id="progressBar"></div></div>
+        <div class="timer" id="timer">00:00</div>
+        <span class="badge" id="qMeta">Q 0 / 0</span>
+      </div>
+    </div>
+
+    <!-- Start Screen -->
+    <section class="screen active" id="startScreen">
+      <div class="grid">
+        <div class="card">
+          <h2 class="title">Welcome!</h2>
+          <p class="subtitle">Test your knowledge with a short multiple‑choice quiz. Choose options, see instant feedback, and get your score at the end.</p>
+          <div class="keyval">
+            <div>Questions</div><div><strong id="kvTotal">–</strong></div>
+            <div>Time Mode</div><div>
+              <label><input type="radio" name="timemode" value="perQ" checked /> 15s / question</label>
+              &nbsp;•&nbsp;
+              <label><input type="radio" name="timemode" value="overall" /> 2 min overall</label>
+              &nbsp;•&nbsp;
+              <label><input type="radio" name="timemode" value="off" /> no timer</label>
+            </div>
+            <div>Shuffle</div><div>
+              <label><input type="checkbox" id="shuffleQuestions" checked /> questions</label>
+              &nbsp;•&nbsp;
+              <label><input type="checkbox" id="shuffleOptions" checked /> options</label>
+            </div>
+          </div>
+          <div class="footer">
+            <div></div>
+            <div>
+              <button class="btn-ghost" id="btnHow">How it works</button>
+              <button class="btn-primary" id="btnStart">Start Quiz</button>
+            </div>
+          </div>
+          <div id="howto" style="display:none; margin-top:12px; color: var(--muted); font-size:14px;">Select the correct answer for each question. You'll see immediate feedback. Use <em>Next</em> to proceed. The progress bar and timer guide your pace.</div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 8px">Last Attempts</h3>
+          <div id="history" class="history">No attempts yet.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz Screen -->
+    <section class="screen" id="quizScreen">
+      <div class="card">
+        <div id="questionText" class="title">Question text</div>
+        <div id="questionNote" class="subtitle"></div>
+        <div class="options" id="options"></div>
+        <div class="footer">
+          <button id="btnPrev" class="btn-ghost">◀ Prev</button>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <span id="feedback" style="min-width:160px; text-align:center; color: var(--muted);"></span>
+            <button id="btnNext">Next ▶</button>
+            <button id="btnFinish" class="btn-success" style="display:none;">Finish</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result Screen -->
+    <section class="screen" id="resultScreen">
+      <div class="grid">
+        <div class="card">
+          <h2 class="title">Your Result</h2>
+          <p class="subtitle" id="resultSubtitle">Great job!</p>
+          <div class="keyval">
+            <div>Score</div><div><strong id="resScore">0 / 0</strong></div>
+            <div>Percentage</div><div><strong id="resPct">0%</strong></div>
+            <div>Time Taken</div><div><strong id="resTime">–</strong></div>
+          </div>
+          <div class="footer">
+            <button id="btnReview" class="btn-ghost">Review Answers</button>
+            <div>
+              <button id="btnRestart">Restart</button>
+            </div>
+          </div>
+        </div>
+        <div class="card" id="reviewCard" style="display:none;">
+          <h3 style="margin:0 0 10px">Review</h3>
+          <div id="review"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ==========================
+    // 1) QUESTION BANK (Edit this)
+    // ==========================
+    const QUESTION_BANK = [
+      {
+        q: "Which language runs in the browser?",
+        options: ["Java", "C", "Python", "JavaScript"],
+        answer: 3,
+        note: "Browsers execute JavaScript via engines like V8 or SpiderMonkey."
+      },
+      {
+        q: "CSS stands for…",
+        options: ["Cascading Style Sheets", "Computer Style System", "Creative Style Syntax", "Cascaded Script Sheets"],
+        answer: 0,
+        note: "CSS controls presentation and layout of HTML documents."
+      },
+      {
+        q: "Inside which HTML element do we put the JavaScript?",
+        options: ["<js>", "<javascript>", "<script>", "<code>"],
+        answer: 2,
+        note: "Use <script> in HTML or import modules with type=\"module\"."
+      },
+      {
+        q: "Which method adds an element to the end of an array in JavaScript?",
+        options: ["push()", "append()", "insert()", "addLast()"],
+        answer: 0,
+        note: "push() mutates the array by adding items to the tail."
+      },
+      {
+        q: "What does DOM stand for?",
+        options: ["Document Object Model", "Data Object Manager", "Digital Ordinance Model", "Document Oriented Module"],
+        answer: 0,
+        note: "DOM is a programming interface for HTML/XML documents."
+      },
+      {
+        q: "Which CSS layout is best for 2D page grids?",
+        options: ["Flexbox", "Grid", "Float", "Inline-block"],
+        answer: 1,
+        note: "CSS Grid is designed for two‑dimensional layouts."
+      },
+      {
+        q: "Which of these is NOT a JavaScript data type?",
+        options: ["Undefined", "Symbol", "Float", "Boolean"],
+        answer: 2,
+        note: "JavaScript uses Number for both integers and floating values."
+      },
+      {
+        q: "Which method converts JSON string to an object?",
+        options: ["JSON.parse()", "JSON.toObject()", "JSON.decode()", "JSON.stringify()"],
+        answer: 0,
+        note: "parse -> string to object; stringify -> object to string."
+      }
+    ];
+
+    // ==========================
+    // 2) STATE
+    // ==========================
+    let questions = [];
+    let current = 0;
+    let score = 0;
+    let answers = []; // selected option indexes
+    let timerMode = 'perQ'; // perQ | overall | off
+    let perQSeconds = 15, overallSeconds = 120;
+    let timer = null;
+    let timeLeft = 0, totalElapsed = 0; // seconds
+
+    // ==========================
+    // 3) HELPERS
+    // ==========================
+    const el = sel => document.querySelector(sel);
+    const fmt = s => String(s).padStart(2, '0');
+
+    function setScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      el('#' + id).classList.add('active');
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function updateHeader() {
+      el('#qMeta').textContent = `Q ${Math.min(current + 1, questions.length)} / ${questions.length}`;
+      const pct = questions.length ? (current / questions.length) * 100 : 0;
+      el('#progressBar').style.width = pct + '%';
+    }
+
+    function updateTimerUI(s) {
+      el('#timer').textContent = `${fmt(Math.floor(s/60))}:${fmt(s%60)}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      if (timerMode === 'off') { updateTimerUI(0); return; }
+      timeLeft = timerMode === 'perQ' ? perQSeconds : overallSeconds - totalElapsed;
+      updateTimerUI(timeLeft);
+      timer = setInterval(() => {
+        timeLeft--; totalElapsed++;
+        updateTimerUI(timeLeft);
+        if (timeLeft <= 0) {
+          if (timerMode === 'perQ') {
+            lockQuestion();
+            nextQuestion();
+          } else if (timerMode === 'overall') {
+            finishQuiz();
+          }
+        }
+      }, 1000);
+    }
+
+    function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+
+    // ==========================
+    // 4) RENDER
+    // ==========================
+    function renderQuestion() {
+      const q = questions[current];
+      el('#questionText').textContent = q.q;
+      el('#questionNote').textContent = q.note || '';
+
+      const optWrap = el('#options');
+      optWrap.innerHTML = '';
+
+      // Prepare option indexes, maybe shuffle
+      let optionOrder = q.options.map((_, i) => i);
+      if (el('#shuffleOptions').checked) optionOrder = shuffle(optionOrder);
+      q._order = optionOrder; // store for review mapping
+
+      optionOrder.forEach((optIndex) => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.innerHTML = q.options[optIndex];
+        btn.addEventListener('click', () => onSelect(optIndex, btn));
+        optWrap.appendChild(btn);
+      });
+
+      el('#feedback').textContent = '';
+      updateHeader();
+      startTimer();
+      updateNavButtons();
+    }
+
+    function updateNavButtons() {
+      el('#btnPrev').disabled = current === 0;
+      const last = current === questions.length - 1;
+      el('#btnNext').style.display = last ? 'none' : 'inline-block';
+      el('#btnFinish').style.display = last ? 'inline-block' : 'none';
+    }
+
+    function lockQuestion() {
+      // disable options
+      el('#options').querySelectorAll('.option').forEach(b => b.setAttribute('disabled', ''));
+    }
+
+    function onSelect(optIndex, btn) {
+      const q = questions[current];
+      const isCorrect = optIndex === q.answer;
+      // prevent reselect
+      if (answers[current] != null) return;
+
+      answers[current] = optIndex;
+      if (isCorrect) { score++; btn.classList.add('correct'); el('#feedback').textContent = 'Correct ✔'; }
+      else {
+        btn.classList.add('wrong');
+        el('#feedback').textContent = 'Incorrect ✖';
+        // highlight the correct one
+        const idx = q._order.indexOf(q.answer);
+        const correctBtn = el('#options').children[idx];
+        if (correctBtn) correctBtn.classList.add('correct');
+      }
+      lockQuestion();
+    }
+
+    // ==========================
+    // 5) FLOW
+    // ==========================
+    function startQuiz() {
+      // options
+      timerMode = document.querySelector('input[name="timemode"]:checked').value;
+      const shuffleQs = el('#shuffleQuestions').checked;
+
+      questions = QUESTION_BANK.map(x => ({...x}));
+      if (shuffleQs) questions = shuffle(questions);
+
+      current = 0; score = 0; answers = new Array(questions.length).fill(null);
+      totalElapsed = 0;
+
+      el('#kvTotal').textContent = questions.length;
+
+      setScreen('quizScreen');
+      renderQuestion();
+    }
+
+    function nextQuestion() {
+      stopTimer();
+      if (current < questions.length - 1) { current++; renderQuestion(); }
+    }
+
+    function prevQuestion() {
+      stopTimer();
+      if (current > 0) { current--; renderQuestion(); }
+    }
+
+    function finishQuiz() {
+      stopTimer();
+      setScreen('resultScreen');
+      const pct = Math.round((score / questions.length) * 100);
+      el('#resScore').textContent = `${score} / ${questions.length}`;
+      el('#resPct').textContent = `${pct}%`;
+      el('#resTime').textContent = `${fmt(Math.floor(totalElapsed/60))}:${fmt(totalElapsed%60)}`;
+      el('#resultSubtitle').textContent = pct >= 80 ? 'Excellent! 🎉' : (pct >= 50 ? 'Good effort! 💪' : 'Keep practicing! 📘');
+      saveAttempt({ score, total: questions.length, pct, seconds: totalElapsed, at: Date.now() });
+      renderHistory();
+      renderReview();
+    }
+
+    function restartQuiz() {
+      setScreen('startScreen');
+      stopTimer();
+      updateHeader();
+    }
+
+    // ==========================
+    // 6) REVIEW & HISTORY
+    // ==========================
+    function renderReview() {
+      const container = el('#review');
+      container.innerHTML = '';
+      questions.forEach((q, i) => {
+        const wrap = document.createElement('div');
+        wrap.style.marginBottom = '14px';
+        const user = answers[i];
+        const isCorrect = user === q.answer;
+        wrap.innerHTML = `
+          <div style="font-weight:600;">Q${i+1}. ${q.q}</div>
+          <div style="margin:6px 0 0; font-size:14px; color:${isCorrect ? 'var(--ok)' : 'var(--danger)'};">
+            ${isCorrect ? '✔ Correct' : `✖ Your answer: ${user!=null?q.options[user]:'(none)'}; Correct: ${q.options[q.answer]}`}
+          </div>
+        `;
+        container.appendChild(wrap);
+      });
+    }
+
+    function renderHistory() {
+      const list = JSON.parse(localStorage.getItem('quiz_history') || '[]');
+      const h = el('#history');
+      if (!list.length) { h.textContent = 'No attempts yet.'; return; }
+      h.innerHTML = '';
+      list.slice(-8).reverse().forEach(a => {
+        const dt = new Date(a.at);
+        const pill = document.createElement('span');
+        pill.className = 'pill';
+        pill.textContent = `${a.pct}% • ${a.score}/${a.total} • ${fmt(dt.getHours())}:${fmt(dt.getMinutes())}`;
+        h.appendChild(pill);
+      });
+    }
+
+    function saveAttempt(a) {
+      const list = JSON.parse(localStorage.getItem('quiz_history') || '[]');
+      list.push(a);
+      localStorage.setItem('quiz_history', JSON.stringify(list));
+    }
+
+    // ==========================
+    // 7) EVENTS
+    // ==========================
+    el('#btnStart').addEventListener('click', startQuiz);
+    el('#btnNext').addEventListener('click', nextQuestion);
+    el('#btnPrev').addEventListener('click', prevQuestion);
+    el('#btnFinish').addEventListener('click', finishQuiz);
+    el('#btnRestart').addEventListener('click', restartQuiz);
+    el('#btnReview').addEventListener('click', () => {
+      const c = el('#reviewCard');
+      c.style.display = c.style.display === 'none' ? 'block' : 'none';
+    });
+    el('#btnHow').addEventListener('click', () => {
+      const h = el('#howto');
+      h.style.display = h.style.display === 'none' ? 'block' : 'none';
+    });
+
+    // Init
+    (function init(){
+      el('#kvTotal').textContent = QUESTION_BANK.length;
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
